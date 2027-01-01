@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World capitals quiz</title>
+<meta name="claude:search" content="A capital cities quiz: pick a continent, then answer 15 multiple-choice questions with four options each. Every answer reveals a short fact about the city, and a segmented progress bar marks right and wrong answers. Countries are shuffled each game, like a geography trivia or flashcard game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--ink:light-dark(#111418,#eceef2);--mute:light-dark(#5b6270,#a3aab6);
+--opt:light-dark(#f2f3f5,#1f2329);--optH:light-dark(#e7e9ee,#2a2f37);
+--ok:light-dark(#cdebd3,#183b24);--bad:light-dark(#f4dedb,#46201d);
+--okI:light-dark(#2a7a35,#7ed492);--badI:light-dark(#c62828,#ff8a80);
+--blue:light-dark(#2251cc,#7da2ff);--track:light-dark(#eef0f3,#262a31);
+--ocean:light-dark(#2251cc,#1b3a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.name,.big{font-family:Figtree,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+main{max-width:860px;margin:0 auto;padding:28px max(16px,4vw) 48px}
+[hidden]{display:none!important}
+
+/* start screen */
+.hero{background:var(--ocean);color:#fff;padding:clamp(28px,5vw,56px) max(16px,4vw);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center;max-width:none}
+.hero div{max-width:520px;justify-self:end}
+.hero h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 12px;font-weight:800}
+.hero p{margin:0;font-size:18px;opacity:.9}
+.hero svg{width:100%;max-width:300px;justify-self:start}
+@media(max-width:640px){.hero{grid-template-columns:1fr}.hero div{justify-self:start}.hero svg{max-width:200px;justify-self:center;order:-1}}
+h2{font-size:24px;margin:8px 0 16px}
+main.pick{max-width:1180px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.15fr);gap:12px}
+.cont.world{grid-column:4;grid-row:1/3;align-content:space-between;padding:26px;background:light-dark(#efe9ff,#251d3d)}
+.cont.world:hover{background:light-dark(#e4dbff,#2f2550)}
+.cont.world .name{font-size:clamp(28px,3vw,36px);line-height:1.05}
+.cont.world>span{display:grid;gap:4px}
+.cont.world p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.cont.world svg{width:84px;height:84px;justify-self:end}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.cont.world{grid-column:1/-1;grid-row:auto}.cont.world svg{display:none}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}}
+.cont{background:var(--opt);border:0;border-radius:18px;padding:20px 20px 18px;text-align:left;display:grid;gap:4px;min-height:44px;transition:background .15s}
+.cont:hover{background:var(--optH)}
+.cont .name{font-size:22px;font-weight:700}
+.cont small{color:var(--mute);font-size:15px}
+.cont i{display:block;height:6px;border-radius:3px;margin-bottom:10px;width:44px;background:var(--c)}
+.note{color:var(--mute);font-size:14px;margin-top:18px}
+
+/* quiz */
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;margin-bottom:28px}
+.bar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.seg{display:grid;gap:4px;justify-items:center}
+.seg b{height:18px;font:600 16px/18px Figtree,sans-serif}
+.seg b.y{color:var(--okI)}.seg b.n{color:var(--badI)}
+.seg span{height:6px;width:100%;border-radius:3px;background:var(--track)}
+.seg.done span{background:var(--blue)}
+.seg.cur span{background:linear-gradient(90deg,var(--blue) 50%,var(--track) 50%)}
+.count{font:500 20px Figtree,sans-serif;white-space:nowrap}
+.q{font-size:clamp(24px,3.6vw,30px);line-height:1.2;margin:0 0 28px;font-weight:700}
+.opts{display:grid;gap:12px}
+.opt{border:0;background:var(--opt);border-radius:18px;padding:20px 22px;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;min-height:44px;transition:background .15s}
+.opt:not(:disabled):hover{background:var(--optH)}
+.opt:disabled{cursor:default}
+.opt .l{color:var(--mute);font-size:18px}
+.opt .name{font-size:20px;font-weight:600}
+.opt p{grid-column:2;margin:10px 0 2px;font-size:17px;line-height:1.55}
+.opt.ok{background:var(--ok)}.opt.bad{background:var(--bad)}
+.opt.ok .l,.opt.bad .l{color:inherit}
+.row{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-top:24px;flex-wrap:wrap}
+.btn{border:0;border-radius:999px;padding:12px 26px;min-height:44px;font:600 17px Figtree,sans-serif;background:var(--blue);color:light-dark(#fff,#0d1530)}
+.ghost{background:none;color:var(--mute);padding-inline:6px}
+.ghost:hover{color:var(--ink)}
+.hint{color:var(--mute);font-size:14px}
+
+/* results */
+.score{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;margin:8px 0 28px}
+.ring{width:150px;height:150px}
+.big{font-size:clamp(34px,6vw,48px);font-weight:800;line-height:1.05;margin:0 0 8px}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:baseline;background:var(--opt);border-radius:14px;padding:12px 16px}
+.list li b{font:700 18px Figtree,sans-serif}
+.list li.y b{color:var(--okI)}.list li.n b{color:var(--badI)}
+.list em{font-style:normal;color:var(--mute);font-size:15px;grid-column:2/4}
+.list strong{font-weight:600;text-align:right}
+@media(max-width:520px){.score{grid-template-columns:1fr}.ring{width:120px;height:120px}.opt{padding:16px 18px}.top{gap:12px}.seg b{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="start">
+  <header class="hero">
+    <div>
+      <h1>World capitals quiz</h1>
+      <p>Pick a continent and name the capital of 15 countries. Every answer comes with a short story about the city.</p>
+    </div>
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs><radialGradient id="g" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#6fa0ff"/><stop offset="1" stop-color="#1238a8"/></radialGradient>
+      <clipPath id="cp"><circle cx="100" cy="100" r="84"/></clipPath></defs>
+      <ellipse cx="104" cy="190" rx="62" ry="7" fill="#0b2273" opacity=".5"/>
+      <circle cx="100" cy="100" r="84" fill="url(#g)"/>
+      <g clip-path="url(#cp)" fill="#7fd88f">
+        <path d="M38 52c14-10 34-8 42 2 6 8-2 14 4 22 5 7 16 6 16 16 0 12-14 14-18 26-3 10 6 22-2 30-10 6-18-8-22-20-4-12-16-14-20-26s-14-38 0-50z"/>
+        <path d="M112 40c16-6 40-2 52 10 8 8 4 16 12 22 6 6 10 18 2 22-10 4-18-6-26-2-8 4-4 16-12 22-10 6-14 26-24 22-8-4-2-20-8-30-6-8-18-6-18-16 0-10 10-12 12-22 2-10-4-24 10-28z"/>
+        <path d="M150 138c10-4 22 0 22 10s-10 16-20 14-14-20-2-24z"/>
+      </g>
+      <g clip-path="url(#cp)" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.5">
+        <ellipse cx="100" cy="100" rx="40" ry="84"/><ellipse cx="100" cy="100" rx="84" ry="30"/><path d="M16 100h168M100 16v168"/>
+      </g>
+      <path d="M60 46a70 70 0 0 1 50-22" stroke="#fff" stroke-opacity=".5" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <g><circle cx="128" cy="70" r="7" fill="#ff5a4a" stroke="#fff" stroke-width="3"/><circle cx="66" cy="112" r="7" fill="#ffd23f" stroke="#fff" stroke-width="3"/></g>
+    </svg>
+  </header>
+  <main class="pick">
+    <h2>Choose a continent</h2>
+    <div class="grid" id="conts"></div>
+    <p class="note">Countries are shuffled every game, and ones you haven't been asked yet come first.</p>
+  </main>
+</section>
+
+<main id="quiz" hidden>
+  <div class="top"><div class="bar" id="bar"></div><div class="count" id="count"></div></div>
+  <h2 class="q" id="q"></h2>
+  <div class="opts" id="opts"></div>
+  <div class="row">
+    <button class="btn ghost" id="quit">Change continent</button>
+    <span class="hint" id="hint">Press A–D or 1–4 to answer</span>
+    <button class="btn" id="next" hidden>Next question</button>
+  </div>
+</main>
+
+<main id="done" hidden>
+  <div class="score">
+    <svg class="ring" viewBox="0 0 100 100" id="ring"></svg>
+    <div><p class="big" id="verdict"></p><p class="hint" id="sub" style="font-size:17px;margin:0"></p></div>
+  </div>
+  <div class="row" style="margin:0 0 24px;justify-content:flex-start">
+    <button class="btn" id="again">Play again</button>
+    <button class="btn ghost" id="other">Choose another continent</button>
+  </div>
+  <h2>Your answers</h2>
+  <ul class="list" id="list"></ul>
+</main>
+
+<script>
+{
+// Country|Capital|Fact|Other cities (* = largest city, ^ = former capital)
+const RAW = {
+Africa: `Algeria|Algiers|Nicknamed "Algiers the White" for the whitewashed buildings that rise from its Mediterranean bay.|Oran,Constantine,Annaba
+Angola|Luanda|Founded by the Portuguese in 1576, it is one of the oldest European-founded cities in sub-Saharan Africa.|Huambo,Lobito,Benguela
+Benin|Porto-Novo|The official capital, although the president and most ministries actually sit in Cotonou.|*Cotonou,Parakou,Abomey
+Botswana|Gaborone|Named after Chief Gaborone, it was built almost from scratch as the capital ahead of independence in 1966.|Francistown,Maun,Serowe
+Burkina Faso|Ouagadougou|Hosts FESPACO, Africa's largest film festival, every two years.|Bobo-Dioulasso,Koudougou,Banfora
+Burundi|Gitega|Became the political capital in 2019, taking over from Bujumbura on the shore of Lake Tanganyika.|*^Bujumbura,Ngozi,Muyinga
+Cameroon|Yaoundé|Built on seven hills, it is the political capital, while the port of Douala is the economic hub.|*Douala,Garoua,Bamenda
+Cape Verde|Praia|Sits on Santiago, the largest island of the Atlantic archipelago.|Mindelo,Santa Maria,Assomada
+the Central African Republic|Bangui|Lies on the Ubangi River, looking across the water at the Democratic Republic of the Congo.|Bimbo,Berbérati,Bambari
+Chad|N'Djamena|Called Fort-Lamy until 1973, it sits where the Chari and Logone rivers meet.|Moundou,Abéché,Sarh
+the Comoros|Moroni|Lies on Grande Comore, below Mount Karthala, one of the world's largest active volcanoes.|Mutsamudu,Fomboni,Domoni
+the Democratic Republic of the Congo|Kinshasa|One of Africa's biggest cities; it faces Brazzaville across the Congo River, the closest pair of capitals after Rome and Vatican City.|Lubumbashi,Kisangani,Goma
+the Republic of the Congo|Brazzaville|Named after explorer Pierre Savorgnan de Brazza, it served as the capital of Free France during the Second World War.|Pointe-Noire,Dolisie,Nkayi
+Djibouti|Djibouti|Shares its name with the country and is a key port at the southern entrance to the Red Sea.|Ali Sabieh,Tadjoura,Obock
+Egypt|Cairo|Its metro area is the largest in Africa and the Arab world, with the Giza pyramids on its western edge.|^Alexandria,Giza,Luxor
+Equatorial Guinea|Malabo|Sits on Bioko Island rather than the mainland; the government has long planned a move to Ciudad de la Paz.|*Bata,Ebebiyín,Mongomo
+Eritrea|Asmara|Its Italian-era modernist buildings, from cinemas to petrol stations, are a UNESCO World Heritage Site.|Keren,Massawa,Assab
+Eswatini|Mbabane|The administrative capital, while nearby Lobamba is the royal and legislative capital.|Manzini,Nhlangano,Siteki
+Ethiopia|Addis Ababa|Its name means "new flower", and it hosts the headquarters of the African Union.|Dire Dawa,^Gondar,Mekelle
+Gabon|Libreville|Its name means "free town": it was settled by freed slaves in 1849.|Port-Gentil,Franceville,Oyem
+the Gambia|Banjul|Sits on St Mary's Island, where the Gambia River meets the Atlantic.|*Serekunda,Brikama,Bakau
+Ghana|Accra|Its name comes from an Akan word for ants, after the many anthills once found in the area.|Kumasi,Tamale,^Cape Coast
+Guinea|Conakry|First built on Tombo Island, it has since spread along the narrow Kaloum Peninsula.|Kankan,Nzérékoré,Kindia
+Guinea-Bissau|Bissau|Lies on the Geba River estuary and began as a Portuguese fort in 1687.|Bafatá,Gabú,^Bolama
+Ivory Coast|Yamoussoukro|Hometown of founding president Houphouët-Boigny, home to one of the largest churches in the world.|*^Abidjan,Bouaké,San-Pédro
+Kenya|Nairobi|Grew from a railway depot in 1899; giraffes graze in Nairobi National Park with skyscrapers in the background.|^Mombasa,Kisumu,Nakuru
+Lesotho|Maseru|Sits on the Caledon River, right on the border with South Africa.|Teyateyaneng,Mafeteng,Leribe
+Liberia|Monrovia|Named after US President James Monroe, a supporter of the settlement of freed American slaves.|Gbarnga,Buchanan,Kakata
+Libya|Tripoli|Founded by the Phoenicians in the 7th century BC; its old walled medina sits beside the sea.|Benghazi,Misrata,Sabha
+Madagascar|Antananarivo|Its name means "city of the thousand", after the soldiers said to have guarded it.|Toamasina,Antsirabe,Mahajanga
+Malawi|Lilongwe|Replaced Zomba as the capital in 1975 and was laid out as a garden city.|Blantyre,^Zomba,Mzuzu
+Mali|Bamako|Its name is often translated as "crocodile river"; it sits on the banks of the Niger.|Timbuktu,Sikasso,Mopti
+Mauritania|Nouakchott|Was a small fishing village until 1958, when it was chosen as the future capital.|Nouadhibou,Kiffa,Atar
+Mauritius|Port Louis|Named after King Louis XV, it is the island's main port and financial centre.|Curepipe,Vacoas,Mahébourg
+Morocco|Rabat|The royal and political capital; its medina and kasbah are UNESCO listed, though Casablanca is far bigger.|*Casablanca,^Fez,^Marrakesh
+Mozambique|Maputo|Known as Lourenço Marques until 1976, it curves around Maputo Bay on the Indian Ocean.|Beira,Nampula,Quelimane
+Namibia|Windhoek|Sits at about 1,650 m in the central highlands, with German colonial landmarks like the Christuskirche.|Walvis Bay,Swakopmund,Rundu
+Niger|Niamey|Lies on the Niger River and grew rapidly after becoming the colonial capital in 1926.|^Zinder,Maradi,Agadez
+Nigeria|Abuja|A planned city in the centre of the country that replaced Lagos as the capital in 1991.|*^Lagos,Kano,Ibadan
+Rwanda|Kigali|Spread across green hills, it is known as one of the cleanest cities in Africa.|Huye,Musanze,Rubavu
+São Tomé and Príncipe|São Tomé|Founded by the Portuguese in 1485 on the island of the same name.|Santo António,Neves,Trindade
+Senegal|Dakar|Sits on the Cap-Vert peninsula, the westernmost point of mainland Africa.|Touba,^Saint-Louis,Thiès
+the Seychelles|Victoria|One of the world's smallest capitals, on the island of Mahé.|Anse Boileau,Beau Vallon,Takamaka
+Sierra Leone|Freetown|Founded in 1792 as a settlement for freed slaves from the Americas.|Bo,Kenema,Makeni
+Somalia|Mogadishu|An ancient Indian Ocean trading port, once known for its coral-stone old town.|Hargeisa,Kismayo,Baidoa
+South Africa|Pretoria|One of three capitals: Pretoria is executive, Cape Town legislative and Bloemfontein judicial.|*Johannesburg,Durban,Gqeberha
+South Sudan|Juba|Became the capital of the world's youngest country at independence in 2011.|Wau,Malakal,Yei
+Sudan|Khartoum|Stands where the Blue Nile and White Nile meet; since the 2023 war the government has worked from Port Sudan.|*Omdurman,Port Sudan,Kassala
+Tanzania|Dodoma|Officially replaced Dar es Salaam in 1996, and government ministries have since moved inland.|*^Dar es Salaam,Arusha,Mwanza
+Togo|Lomé|A coastal capital pressed right up against the border with Ghana.|Sokodé,Kara,Kpalimé
+Tunisia|Tunis|The ruins of ancient Carthage lie in its seaside suburbs.|Sfax,Sousse,Kairouan
+Uganda|Kampala|Originally built on seven hills, close to the shores of Lake Victoria.|^Entebbe,Gulu,Jinja
+Zambia|Lusaka|Became the capital of Northern Rhodesia in 1935, replacing Livingstone near Victoria Falls.|Ndola,Kitwe,^Livingstone
+Zimbabwe|Harare|Was called Salisbury until 1982 and is known for its jacaranda-lined streets.|Bulawayo,Mutare,Gweru`,
+Asia: `Afghanistan|Kabul|Sits at about 1,800 m in a narrow valley of the Hindu Kush mountains.|^Kandahar,Herat,Mazar-i-Sharif
+Armenia|Yerevan|Founded as the fortress of Erebuni in 782 BC, it is older than Rome.|Gyumri,Vanadzor,Vagharshapat
+Azerbaijan|Baku|Lies about 28 m below sea level on the Caspian Sea, the lowest national capital in the world.|Ganja,Sumqayit,Lankaran
+Bahrain|Manama|A banking hub on the northeastern tip of Bahrain Island.|^Muharraq,Riffa,Isa Town
+Bangladesh|Dhaka|One of the most densely populated cities on Earth, famous for its colourful cycle rickshaws.|Chittagong,Khulna,Sylhet
+Bhutan|Thimphu|One of the few capitals in the world without a single traffic light.|Paro,^Punakha,Phuntsholing
+Brunei|Bandar Seri Begawan|Home to Kampong Ayer, a centuries-old village built on stilts over the river.|Kuala Belait,Seria,Tutong
+Cambodia|Phnom Penh|Sits where the Mekong and Tonlé Sap rivers meet.|Siem Reap,Battambang,Sihanoukville
+China|Beijing|Its name means "northern capital", and the Forbidden City sits at its heart.|Shanghai,^Nanjing,Guangzhou
+Georgia|Tbilisi|Its name comes from the Georgian word for "warm", after the area's sulphur springs.|Batumi,Kutaisi,Rustavi
+India|New Delhi|Designed by architects Edwin Lutyens and Herbert Baker and inaugurated as the capital in 1931.|Mumbai,^Kolkata,Bengaluru
+Indonesia|Jakarta|Still the capital, although a new one, Nusantara, is being built on the island of Borneo.|Surabaya,Bandung,Medan
+Iran|Tehran|Sprawls at the foot of the Alborz mountains, with snowy peaks visible from the streets.|^Isfahan,Mashhad,^Tabriz
+Iraq|Baghdad|Founded in 762 as the round city of the Abbasid caliphs, on the Tigris River.|Basra,Mosul,Erbil
+Israel|Jerusalem|Israel's seat of government; its status is disputed internationally, and most embassies are in Tel Aviv.|Tel Aviv,Haifa,Eilat
+Japan|Tokyo|Was called Edo until 1868, and its metro area is the most populous in the world.|Osaka,^Kyoto,Yokohama
+Jordan|Amman|Built on hills, it was the Roman city of Philadelphia, whose amphitheatre still stands downtown.|Zarqa,Irbid,Aqaba
+Kazakhstan|Astana|Replaced Almaty as capital in 1997, and its futuristic skyline rises straight out of the steppe.|*^Almaty,Shymkent,Karaganda
+Kuwait|Kuwait City|Its three Kuwait Towers on the Gulf shore have become the national symbol.|Al Ahmadi,Jahra,Hawalli
+Kyrgyzstan|Bishkek|Called Frunze in Soviet times, it sits at the foot of the Tian Shan mountains.|Osh,Jalal-Abad,Karakol
+Laos|Vientiane|One of Asia's most relaxed capitals, on the Mekong across from Thailand.|^Luang Prabang,Pakse,Savannakhet
+Lebanon|Beirut|Once called "the Paris of the Middle East", it has been inhabited for more than 5,000 years.|Sidon,Tyre,Byblos
+Malaysia|Kuala Lumpur|Its name means "muddy confluence"; many government offices have moved to nearby Putrajaya.|George Town,Johor Bahru,Ipoh
+the Maldives|Malé|Packs a dense high-rise city onto an island of only about 2 km².|Addu City,Fuvahmulah,Kulhudhuffushi
+Mongolia|Ulaanbaatar|The coldest national capital in the world, with an average yearly temperature below freezing.|Erdenet,Darkhan,^Kharkhorin
+Myanmar|Naypyidaw|Became the capital in 2005; its highways have up to 20 lanes and very little traffic.|*^Yangon,Mandalay,Bago
+Nepal|Kathmandu|Its valley holds seven groups of UNESCO-listed monuments, from temples to royal squares.|Pokhara,Lalitpur,Biratnagar
+North Korea|Pyongyang|Its name means "flat land", and it lies on the Taedong River.|Hamhung,Chongjin,Kaesong
+Oman|Muscat|Ringed by rugged mountains, with two 16th-century Portuguese forts guarding its harbour.|Salalah,Sohar,^Nizwa
+Pakistan|Islamabad|A planned city built in the 1960s at the foot of the green Margalla Hills.|*^Karachi,Lahore,Rawalpindi
+the Philippines|Manila|One of the most densely populated cities on Earth; neighbouring Quezon City was the capital from 1948 to 1976.|*^Quezon City,Cebu City,Davao City
+Qatar|Doha|Home to the Museum of Islamic Art, designed by architect I. M. Pei.|Al Wakrah,Al Khor,Dukhan
+Saudi Arabia|Riyadh|Its name means "the gardens"; it grew from a walled mud-brick oasis town.|Jeddah,Mecca,Medina
+Singapore|Singapore|A city-state: the capital and the country are one and the same.|
+South Korea|Seoul|About half of all South Koreans live in its metropolitan area.|Busan,Incheon,Daegu
+Sri Lanka|Sri Jayawardenepura Kotte|The official capital, right next door to Colombo, the commercial capital.|*^Colombo,Kandy,Galle
+Syria|Damascus|One of the oldest continuously inhabited cities in the world.|Aleppo,Homs,Latakia
+Tajikistan|Dushanbe|Its name means "Monday", after the weekly market that grew into the city.|Khujand,Kulob,Bokhtar
+Thailand|Bangkok|Its full ceremonial name is one of the longest place names in the world.|Chiang Mai,^Ayutthaya,Phuket
+Timor-Leste|Dili|Overlooked by Cristo Rei, a 27-metre statue of Christ standing on a headland.|Baucau,Maliana,Suai
+Turkey|Ankara|Chosen by Atatürk as the capital in 1923 for its central, defensible position.|*^Istanbul,Izmir,Bursa
+Turkmenistan|Ashgabat|Holds a world record for the most buildings clad in white marble.|Türkmenabat,Dashoguz,Mary
+the United Arab Emirates|Abu Dhabi|Built largely on an island, it leads the biggest of the seven emirates.|*Dubai,Sharjah,Al Ain
+Uzbekistan|Tashkent|Its name means "stone city"; much of it was rebuilt after an earthquake in 1966.|Samarkand,Bukhara,Namangan
+Vietnam|Hanoi|More than 1,000 years old, its name means "inside the rivers".|*Ho Chi Minh City,^Huế,Da Nang
+Yemen|Sana'a|Its old city of tall mud-brick tower houses is a UNESCO World Heritage Site.|^Aden,Taiz,Al Hudaydah`,
+Europe: `Albania|Tirana|Known for the brightly painted facades of its apartment blocks.|^Durrës,Vlorë,Shkodër
+Andorra|Andorra la Vella|The highest capital in Europe, at about 1,023 m in the Pyrenees.|Escaldes-Engordany,Encamp,La Massana
+Austria|Vienna|Home of the waltz, it was the seat of the Habsburg dynasty for over six centuries.|Salzburg,Graz,Innsbruck
+Belarus|Minsk|Almost entirely rebuilt after the Second World War in grand Stalinist style.|Gomel,Brest,Grodno
+Belgium|Brussels|Also the de facto capital of the European Union, with the Atomium on its skyline.|*Antwerp,Ghent,Bruges
+Bosnia and Herzegovina|Sarajevo|Where Archduke Franz Ferdinand was assassinated in 1914, sparking the First World War.|Banja Luka,Mostar,Tuzla
+Bulgaria|Sofia|Named after the St Sofia Church, it sits at the foot of Mount Vitosha.|Plovdiv,Varna,^Veliko Tarnovo
+Croatia|Zagreb|Its Upper Town is reached by one of the shortest funiculars in the world.|Split,Rijeka,Dubrovnik
+Cyprus|Nicosia|The last divided capital in Europe, split by a UN buffer zone.|Limassol,Larnaca,Paphos
+Czechia|Prague|"The city of a hundred spires"; its Charles Bridge was begun in 1357.|Brno,Ostrava,Plzeň
+Denmark|Copenhagen|Its name means "merchants' harbour", and the Little Mermaid statue sits on its waterfront.|Aarhus,Odense,^Roskilde
+Estonia|Tallinn|Its walled medieval old town is one of the best preserved in Europe.|Tartu,Narva,Pärnu
+Finland|Helsinki|Became the capital in 1812, replacing Turku, to be closer to Saint Petersburg.|^Turku,Tampere,Espoo
+France|Paris|The City of Light; the Eiffel Tower was built for the 1889 World's Fair.|Lyon,Marseille,Bordeaux
+Germany|Berlin|Divided by a wall from 1961 to 1989, it became the capital of reunified Germany in 1990.|^Bonn,Munich,Hamburg
+Greece|Athens|Inhabited for over 3,000 years, with the Parthenon crowning its Acropolis.|Thessaloniki,^Nafplio,Patras
+Hungary|Budapest|Formed in 1873 by joining Buda and Óbuda on the west bank of the Danube with Pest on the east.|Debrecen,Szeged,Pécs
+Iceland|Reykjavík|The northernmost capital of a sovereign state in the world.|Akureyri,Kópavogur,Hafnarfjörður
+Ireland|Dublin|Founded as a Viking settlement; its name means "black pool".|Cork,Galway,Limerick
+Italy|Rome|"The Eternal City" completely surrounds Vatican City, a country inside a city.|Milan,^Turin,^Florence
+Latvia|Riga|The largest city in the Baltic states, famous for its Art Nouveau buildings.|Daugavpils,Liepāja,Jelgava
+Liechtenstein|Vaduz|A small town overlooked by the castle where the reigning prince lives.|*Schaan,Balzers,Triesen
+Lithuania|Vilnius|Its baroque old town is one of the largest surviving medieval old towns in Northern Europe.|^Kaunas,Klaipėda,Šiauliai
+Luxembourg|Luxembourg|Shares its name with the country and hosts several EU institutions.|Esch-sur-Alzette,Differdange,Dudelange
+Malta|Valletta|The EU's smallest capital, built by the Knights of St John after the Great Siege of 1565.|Birkirkara,^Mdina,Sliema
+Moldova|Chișinău|Near the city lie vast underground wine cellars such as Mileștii Mici, with galleries running for kilometres.|Tiraspol,Bălți,Cahul
+Monaco|Monaco|A city-state: Monte Carlo is just one of its districts, not the capital.|Monte Carlo,La Condamine,Fontvieille
+Montenegro|Podgorica|Was called Titograd during the Yugoslav era.|^Cetinje,Nikšić,Budva
+the Netherlands|Amsterdam|The constitutional capital, although the government and parliament sit in The Hague.|Rotterdam,The Hague,Utrecht
+North Macedonia|Skopje|Birthplace of Mother Teresa, largely rebuilt after an earthquake in 1963.|Bitola,Ohrid,Kumanovo
+Norway|Oslo|Was called Christiania until 1925; it sits at the head of the Oslofjord.|Bergen,^Trondheim,Stavanger
+Poland|Warsaw|Its old town was rebuilt brick by brick after the Second World War and is UNESCO listed.|^Kraków,Łódź,Gdańsk
+Portugal|Lisbon|One of the oldest cities in Western Europe, spread over seven hills above the Tagus.|Porto,^Coimbra,Faro
+Romania|Bucharest|Home to the Palace of the Parliament, one of the heaviest buildings in the world.|Cluj-Napoca,^Iași,Timișoara
+Russia|Moscow|The Kremlin and Red Square sit at its historic centre.|^Saint Petersburg,Novosibirsk,Kazan
+San Marino|San Marino|Perched on Monte Titano, it is the capital of one of the oldest republics in the world.|*Serravalle,Borgo Maggiore,Domagnano
+Serbia|Belgrade|Its name means "white city", and it sits where the Sava flows into the Danube.|Novi Sad,Niš,^Kragujevac
+Slovakia|Bratislava|The only national capital that borders two other countries, Austria and Hungary.|Košice,Žilina,Nitra
+Slovenia|Ljubljana|Its symbol is the dragon, which guards the famous Dragon Bridge.|Maribor,Celje,Koper
+Spain|Madrid|One of the highest capitals in Europe, at about 650 m on the central plateau.|Barcelona,Seville,^Toledo
+Sweden|Stockholm|Built on 14 islands where Lake Mälaren meets the Baltic Sea.|Gothenburg,Malmö,Uppsala
+Switzerland|Bern|Officially the "federal city"; its arcaded medieval old town is UNESCO listed.|*Zurich,Geneva,Basel
+Ukraine|Kyiv|Founded over 1,400 years ago, it was the centre of medieval Kievan Rus'.|^Kharkiv,Lviv,Odesa
+the United Kingdom|London|The Royal Observatory in Greenwich gave the world the prime meridian.|Manchester,Birmingham,Edinburgh
+Vatican City|Vatican City|The smallest country in the world, entirely surrounded by Rome.|`,
+"North America": `Antigua and Barbuda|St. John's|Its white twin-towered cathedral overlooks a deep-water harbour.|All Saints,Liberta,Codrington
+the Bahamas|Nassau|Once a haven for pirates such as Blackbeard, on New Providence island.|Freeport,Marsh Harbour,George Town
+Barbados|Bridgetown|Its historic centre and British garrison are a UNESCO World Heritage Site.|Speightstown,Oistins,Holetown
+Belize|Belmopan|Built inland after Hurricane Hattie devastated Belize City in 1961.|*^Belize City,San Ignacio,Orange Walk
+Canada|Ottawa|Located in the province of Ontario, it was chosen by Queen Victoria in 1857.|*Toronto,Vancouver,^Montreal
+Costa Rica|San José|Sits in the Central Valley, surrounded by mountains and volcanoes.|Limón,^Cartago,Alajuela
+Cuba|Havana|Famous for its colourful 1950s cars and the seafront Malecón.|^Santiago de Cuba,Camagüey,Holguín
+Dominica|Roseau|Sits on the west coast of "the Nature Island of the Caribbean".|Portsmouth,Marigot,Grand Bay
+the Dominican Republic|Santo Domingo|Founded in 1496, it is the oldest continuously inhabited European city in the Americas.|Santiago de los Caballeros,La Romana,Puerto Plata
+El Salvador|San Salvador|Lies in the "Valley of the Hammocks", nicknamed for its frequent earthquakes.|Santa Ana,San Miguel,Soyapango
+Grenada|St. George's|Its horseshoe-shaped harbour is lined with pastel-coloured houses.|Gouyave,Grenville,Sauteurs
+Guatemala|Guatemala City|The capital moved here after earthquakes ruined the old capital, Antigua, in 1773.|^Antigua Guatemala,Quetzaltenango,Escuintla
+Haiti|Port-au-Prince|Sits on a wide bay at the end of the Gulf of Gonâve.|Cap-Haïtien,Gonaïves,Les Cayes
+Honduras|Tegucigalpa|Founded as a silver-mining town in the mountains.|San Pedro Sula,^Comayagua,La Ceiba
+Jamaica|Kingston|The birthplace of reggae; the Bob Marley Museum is in his former home here.|Montego Bay,^Spanish Town,Ocho Rios
+Mexico|Mexico City|Built on the ruins of Tenochtitlan, the Aztec capital that stood on an island in a lake.|Guadalajara,Monterrey,Puebla
+Nicaragua|Managua|Its old centre was destroyed by an earthquake in 1972 and never fully rebuilt.|^León,Granada,Masaya
+Panama|Panama City|A modern skyline beside the Pacific entrance to the Panama Canal.|Colón,David,La Chorrera
+Saint Kitts and Nevis|Basseterre|Its roundabout, the Circus, was modelled on Piccadilly Circus in London.|Charlestown,Sandy Point,Cayon
+Saint Lucia|Castries|Named after the Marquis de Castries, it has been rebuilt several times after fires.|^Soufrière,Vieux Fort,Gros Islet
+Saint Vincent and the Grenadines|Kingstown|Home to one of the oldest botanical gardens in the Western Hemisphere, founded in 1765.|Chateaubelair,Barrouallie,Layou
+Trinidad and Tobago|Port of Spain|Hosts one of the biggest Carnival celebrations in the world.|*Chaguanas,San Fernando,Arima
+the United States|Washington, D.C.|Not part of any state, it was named after George Washington, the first president.|*New York City,^Philadelphia,Los Angeles`,
+"South America": `Argentina|Buenos Aires|Its name means "fair winds", and it is the home of tango.|Córdoba,Rosario,Mendoza
+Bolivia|Sucre|The constitutional capital; the government sits in La Paz, the highest seat of government in the world.|*Santa Cruz de la Sierra,Cochabamba,Potosí
+Brazil|Brasília|Built from scratch in about four years and opened in 1960; from above, its plan looks like an aeroplane.|*São Paulo,^Rio de Janeiro,^Salvador
+Chile|Santiago|Framed by the snow-capped Andes, although Congress meets in Valparaíso.|Valparaíso,Concepción,Antofagasta
+Colombia|Bogotá|Sits at about 2,640 m on a high plateau in the Andes.|Medellín,Cali,Cartagena
+Ecuador|Quito|Its historic centre was among the very first UNESCO World Heritage Sites, in 1978.|*Guayaquil,Cuenca,Manta
+Guyana|Georgetown|Known for its colonial wooden buildings, including St. George's Cathedral.|Linden,New Amsterdam,Bartica
+Paraguay|Asunción|One of the oldest cities in South America, founded in 1537.|Ciudad del Este,Encarnación,Luque
+Peru|Lima|"The City of Kings" was founded by Pizarro in 1535 and is now a world-famous food city.|^Cusco,Arequipa,Trujillo
+Suriname|Paramaribo|Its wooden Dutch colonial inner city is a UNESCO World Heritage Site.|Lelydorp,Nieuw Nickerie,Moengo
+Uruguay|Montevideo|The southernmost capital in the Americas, home to about half of Uruguay's people.|Salto,Paysandú,Punta del Este
+Venezuela|Caracas|Lies in a valley beneath the Ávila mountain, close to the Caribbean coast.|Maracaibo,Valencia,Barquisimeto`,
+Oceania: `Australia|Canberra|A purpose-built compromise between rivals Sydney and Melbourne, designed by Walter Burley Griffin.|*Sydney,^Melbourne,Brisbane
+Fiji|Suva|Sits on the southeast coast of Viti Levu, Fiji's largest island.|Nadi,Lautoka,^Levuka
+Kiribati|South Tarawa|Strung along a narrow coral atoll only a few metres above sea level.|
+the Marshall Islands|Majuro|An atoll capital where most of the land lies less than 3 m above the sea.|Ebeye,Jaluit
+Micronesia|Palikir|A small administrative town on Pohnpei that replaced Kolonia as the capital in 1989.|^Kolonia,Weno,Tofol
+Nauru|Yaren|Nauru has no official capital; government offices sit in the Yaren district.|
+New Zealand|Wellington|The southernmost capital of a sovereign state, famous for its strong winds.|*^Auckland,Christchurch,Queenstown
+Palau|Ngerulmud|Became the capital in 2006, replacing Koror, and is one of the least populous capitals.|*^Koror,Airai
+Papua New Guinea|Port Moresby|Named after Captain John Moresby, who explored the harbour in 1873.|Lae,Mount Hagen,Madang
+Samoa|Apia|Writer Robert Louis Stevenson spent his last years in a house above the town.|Salelologa
+the Solomon Islands|Honiara|Located on Guadalcanal, scene of fierce Second World War battles.|Gizo,Auki,^Tulagi
+Tonga|Nukuʻalofa|Its name means "abode of love", and it is home to the Royal Palace.|Neiafu,Pangai
+Tuvalu|Funafuti|An atoll so narrow that its runway doubles as the town's playing field.|
+Vanuatu|Port Vila|Sits around a sheltered harbour on the island of Efate.|Luganville`
+};
+
+const COLORS = {Africa:'#f0a020',Asia:'#e5484d',Europe:'#2251cc',"North America":'#12a594',"South America":'#7cc243',Oceania:'#0ea5e9',World:'#8b5cf6'};
+const DB = {};
+for (const [k, txt] of Object.entries(RAW)) {
+  DB[k] = txt.split('\n').map(l => {
+    const [country, capital, fact, d] = l.split('|');
+    const decoys = (d || '').split(',').filter(Boolean).map(s => ({name: s.replace(/^[*^]+/, ''), big: /^\*|^\^\*/.test(s), former: s.includes('^')}));
+    return {country, capital, fact, decoys, cont: k};
+  });
+}
+DB.World = Object.values(DB).flat();
+const N = 15;
+const $ = id => document.getElementById(id);
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+let S = null; // {cont, qs:[{country,capital,opts:[{name,note,right}],pick}], i}
+
+function build(cont) {
+  const all = DB[cont], key = 'capq-seen-' + cont;
+  let seen = new Set(store.get(key));
+  const fresh = shuffle(all.filter(c => !seen.has(c.country)));
+  const old = shuffle(all.filter(c => seen.has(c.country)));
+  const picks = fresh.concat(old).slice(0, Math.min(N, all.length));
+  if (fresh.length <= picks.length) seen = new Set();
+  picks.forEach(c => seen.add(c.country));
+  store.set(key, [...seen]);
+  return picks.map(c => {
+    const C = c.country;
+    const opts = [{name: c.capital, right: true}];
+    const used = new Set([c.capital]);
+    for (const d of shuffle(c.decoys)) {
+      if (opts.length >= 4 || used.has(d.name)) continue;
+      used.add(d.name);
+      const n = d.name;
+      const note = d.big && d.former ? `${n} is the largest city in ${C} and a former capital, but the government has since moved.`
+        : d.big ? `${n} is the largest city in ${C}, but not its capital.`
+        : d.former ? `${n} was once the capital of ${C}, but no longer is.`
+        : `${n} is a city in ${C}, but not its capital.`;
+      opts.push({name: n, note});
+    }
+    for (const o of shuffle(DB[c.cont])) {
+      if (opts.length >= 4) break;
+      if (o === c || used.has(o.capital)) continue;
+      used.add(o.capital);
+      opts.push({name: o.capital, note: `${o.capital} is the capital of ${o.country}.`});
+    }
+    return {country: C, capital: c.capital, fact: c.fact, opts: shuffle(opts), pick: null};
+  });
+}
+
+function start(cont) {
+  S = {cont, qs: build(cont), i: 0};
+  show('quiz'); render();
+}
+
+function show(id) {
+  for (const s of ['start', 'quiz', 'done']) $(s).hidden = s !== id;
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  const q = S.qs[S.i], total = S.qs.length, answered = q.pick !== null;
+  $('bar').innerHTML = S.qs.map((x, k) => {
+    const st = x.pick === null ? '' : x.opts[x.pick].right ? 'y' : 'n';
+    const cls = x.pick !== null ? 'done' : k === S.i ? 'cur' : '';
+    return `<div class="seg ${cls}"><b class="${st}">${st === 'y' ? '✓' : st === 'n' ? '✕' : ''}</b><span></span></div>`;
+  }).join('');
+  $('count').textContent = `${S.i + 1} / ${total}`;
+  $('q').textContent = `${S.i + 1}. What is the capital of ${q.country}?`;
+  $('opts').innerHTML = q.opts.map((o, k) => {
+    let cls = '', p = '';
+    if (answered) {
+      if (o.right) { cls = 'ok'; p = (q.opts[q.pick].right ? 'Correct! ' : `${o.name} is the capital. `) + q.fact; }
+      else if (k === q.pick) { cls = 'bad'; p = 'Incorrect. ' + o.note; }
+    }
+    return `<button class="opt ${cls}" data-k="${k}" ${answered ? 'disabled' : ''} aria-label="${'ABCD'[k]}. ${esc(o.name)}"><span class="l">${'ABCD'[k]}.</span><span class="name">${esc(o.name)}</span>${p ? `<p>${esc(p)}</p>` : ''}</button>`;
+  }).join('');
+  $('next').hidden = !answered;
+  $('hint').hidden = answered;
+  $('next').textContent = S.i === total - 1 ? 'See results' : 'Next question';
+  if (answered) $('next').focus({preventScroll: true});
+}
+
+function answer(k) {
+  const q = S.qs[S.i];
+  if (q.pick !== null) return;
+  q.pick = k; render();
+}
+
+function next() {
+  if (S.qs[S.i].pick === null) return;
+  if (S.i < S.qs.length - 1) { S.i++; render(); } else results();
+}
+
+function results() {
+  S.i = S.qs.length;
+  const total = S.qs.length, score = S.qs.filter(q => q.opts[q.pick].right).length, f = score / total;
+  const r = 42, c = 2 * Math.PI * r;
+  $('ring').innerHTML = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--track)" stroke-width="10"/>
+    <circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--blue)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c * f} ${c}" transform="rotate(-90 50 50)"/>
+    <text x="50" y="57" text-anchor="middle" font-family="Figtree,sans-serif" font-weight="800" font-size="22" fill="currentColor">${score}/${total}</text>`;
+  $('verdict').textContent = f === 1 ? 'Perfect score!' : f >= .8 ? 'Excellent work!' : f >= .6 ? 'Nicely done' : f >= .4 ? 'Getting there' : 'Keep exploring';
+  $('sub').textContent = `You named ${score} of ${total} capitals in ${S.cont === 'World' ? 'the whole world' : S.cont}. Play again for a fresh set of countries.`;
+  $('list').innerHTML = S.qs.map(q => {
+    const o = q.opts[q.pick], ok = o.right;
+    return `<li class="${ok ? 'y' : 'n'}"><b>${ok ? '✓' : '✕'}</b><span>${esc(cap(q.country))}</span><strong>${esc(q.capital)}</strong>${ok ? '' : `<em>You answered ${esc(o.name)}</em>`}</li>`;
+  }).join('');
+  show('done');
+}
+
+$('conts').innerHTML = Object.keys(COLORS).map(k => {
+  const n = DB[k].length, q = Math.min(N, n);
+  if (k === 'World') return `<button class="cont world" data-c="World" style="--c:${COLORS[k]}"><span><i></i><span class="name">Whole world</span><small>${n} countries · ${q} questions</small><p>Every continent mixed together, for the real challenge.</p></span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="${COLORS[k]}"/><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5"><circle cx="50" cy="50" r="44"/><ellipse cx="50" cy="50" rx="20" ry="44"/><path d="M6 50h88M12 30h76M12 70h76"/></g></svg></button>`;
+  return `<button class="cont" data-c="${esc(k)}" style="--c:${COLORS[k]}"><i></i><span class="name">${esc(k)}</span><small>${n} countries · ${q} questions</small></button>`;
+}).join('');
+
+$('conts').addEventListener('click', e => { const b = e.target.closest('.cont'); if (b) start(b.dataset.c); });
+$('opts').addEventListener('click', e => { const b = e.target.closest('.opt'); if (b) answer(+b.dataset.k); });
+$('next').addEventListener('click', next);
+$('quit').addEventListener('click', () => { S = null; show('start'); });
+$('again').addEventListener('click', () => start(S.cont));
+$('other').addEventListener('click', () => { S = null; show('start'); });
+document.addEventListener('keydown', e => {
+  if ($('quiz').hidden || !S || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = 'abcd'.indexOf(e.key.toLowerCase()), d = '1234'.indexOf(e.key);
+  if (k >= 0 || d >= 0) answer(Math.max(k, d));
+  else if (e.key === 'Enter' && S.qs[S.i].pick !== null && document.activeElement !== $('next')) next();
+});
+
+window.claude?.hot?.snapshot?.(() => S);
+const boot = data => {
+  if (data && data.qs) { S = data; if (S.i >= S.qs.length) results(); else { show('quiz'); render(); } }
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
